@@ -99,7 +99,7 @@ Without a key the app works normally; the draft button just explains that AI dra
 
 ## Roadmap
 
-- [ ] Deploy to AWS: S3 + CloudFront, defined with AWS CDK, deployed by GitHub Actions
+- [ ] Deploy to AWS: S3 + CloudFront for the site, the AI endpoint rewritten in Python/FastAPI on Lambda, all defined in Terraform and deployed by GitHub Actions ([design](docs/superpowers/specs/2026-12-01-aws-deployment-design.md))
 - [ ] Sign-in and cloud sync: Cognito, API Gateway, Lambda and DynamoDB
 - [ ] Dark mode
 
