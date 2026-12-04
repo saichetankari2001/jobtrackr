@@ -57,6 +57,15 @@ describe('FollowUpDraft', () => {
     expect(await screen.findByText('Could not reach the server. Check your connection and try again.')).toBeInTheDocument()
   })
 
+  it('asks the user to wait when the API is throttled (429)', async () => {
+    mockFetch(429, { message: 'Too Many Requests' })
+    const user = userEvent.setup()
+    render(<FollowUpDraft app={app} />)
+    await user.click(screen.getByRole('button', { name: 'Draft follow-up email' }))
+
+    expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument()
+  })
+
   it('explains when the site has no API (static hosting returns 404)', async () => {
     mockFetch(404, {})
     const user = userEvent.setup()
