@@ -1,6 +1,6 @@
 # JobTrackr on AWS: design
 
-Date: 2026-12-01 · Status: awaiting approval
+Date: 2026-12-01 · Status: approved 2026-12-04
 
 ## Intent
 

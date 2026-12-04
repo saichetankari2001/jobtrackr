@@ -22,3 +22,19 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python API
+api/.venv/
+api/build/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Terraform
+infra/**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+
+# Plan execution scratch
+.superpowers/
