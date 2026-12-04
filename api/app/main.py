@@ -37,7 +37,7 @@ async def follow_up(
         return JSONResponse({"error": "Request too large."}, status_code=413)
     try:
         body = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: absurdly deep nesting such as [[[[...
         return JSONResponse({"error": "Invalid JSON."}, status_code=400)
     status, payload = await draft_follow_up(body, client, today)
     return JSONResponse(payload, status_code=status)

@@ -83,8 +83,6 @@ jobs:
     concurrency:
       group: deploy
       cancel-in-progress: false
-    env:
-      TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -111,6 +109,9 @@ jobs:
         run: bash api/build_lambda.sh
 
       - name: Terraform plan and apply
+        # A secret, not a variable: GitHub masks secrets in the (public) logs.
+        env:
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
         run: |
           terraform -chdir=infra init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
           terraform -chdir=infra plan -input=false -out=tfplan

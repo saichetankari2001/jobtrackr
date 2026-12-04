@@ -32,13 +32,15 @@ Region: `ap-southeast-2` (Sydney).
    ```
    Keep the generated `infra/bootstrap/terraform.tfstate` safe (it is git-ignored). If it's lost, the resources can be imported again.
 
-4. **Add three GitHub Actions variables.** Go to Settings → Secrets and variables → Actions → **Variables** (not secrets; none of these is a credential):
+4. **Add two GitHub Actions variables and one secret.** Go to Settings → Secrets and variables → Actions.
 
-   | Variable | Value |
-   |---|---|
-   | `AWS_DEPLOY_ROLE_ARN` | the `deploy_role_arn` output from step 3 |
-   | `TF_STATE_BUCKET` | the `state_bucket` output from step 3 |
-   | `BUDGET_ALERT_EMAIL` | the email address for cost alerts |
+   | Name | Where | Value |
+   |---|---|---|
+   | `AWS_DEPLOY_ROLE_ARN` | **Variables** tab | the `deploy_role_arn` output from step 3 |
+   | `TF_STATE_BUCKET` | **Variables** tab | the `state_bucket` output from step 3 |
+   | `BUDGET_ALERT_EMAIL` | **Secrets** tab | the email address for cost alerts. It's a secret so GitHub hides it in the public Actions logs |
+
+   If your account already has a GitHub OIDC provider, step 3 fails with `EntityAlreadyExists`. Import it first: `terraform -chdir=infra/bootstrap import aws_iam_openid_connect_provider.github arn:aws:iam::<account id>:oidc-provider/token.actions.githubusercontent.com`
 
 5. **Deploy.** Re-run the latest CI workflow on `main` (Actions → CI → Re-run all jobs), or push a commit. The `deploy` job prints the live URL at the end.
 

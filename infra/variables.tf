@@ -1,5 +1,5 @@
 variable "budget_alert_email" {
-  description = "Where AWS Budgets emails the cost alert. Set from the BUDGET_ALERT_EMAIL GitHub variable."
+  description = "Where AWS Budgets emails the cost alert. Set from the BUDGET_ALERT_EMAIL GitHub secret."
   type        = string
   # Sensitive so it never appears in plan output (Actions logs are public on a public repo).
   sensitive = true

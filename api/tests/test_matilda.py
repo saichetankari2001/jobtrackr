@@ -75,3 +75,17 @@ def test_timeout_raises_without_leaking_the_key():
     with pytest.raises(MatildaError) as error:
         asyncio.run(client_with(handler).complete("PROMPT"))
     assert KEY not in str(error.value)
+
+
+def test_slow_stream_hits_the_overall_deadline():
+    # Matilda keeps sending bytes, so no per-read timeout would ever fire; the whole call must still stop.
+    async def dribble():
+        for _ in range(20):
+            await asyncio.sleep(0.05)
+            yield b": ping\n"
+
+    client = MatildaClient(
+        KEY, transport=httpx.MockTransport(lambda r: httpx.Response(200, content=dribble())), timeout=0.2
+    )
+    with pytest.raises(MatildaError):
+        asyncio.run(client.complete("PROMPT"))

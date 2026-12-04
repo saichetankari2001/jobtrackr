@@ -89,3 +89,8 @@ def test_lambda_handler_serves_api_gateway_events():
     response = handler(event, None)
     assert response["statusCode"] == 404
     assert json.loads(response["body"]) == {"error": "Not found."}
+
+
+def test_deeply_nested_json_is_invalid_json_not_500(api):
+    r = api(FakeClient("x")).post(URL, content="[" * 9_999)
+    assert (r.status_code, r.json()) == (400, {"error": "Invalid JSON."})

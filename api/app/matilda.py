@@ -1,6 +1,7 @@
 """A small Matilda REST client. Matilda has no Python SDK, so this makes the same call as the
 official JS SDK (v0.4.1): POST /chat, which replies with a server-sent event stream."""
 
+import asyncio
 import json
 from typing import Protocol
 
@@ -61,18 +62,28 @@ def parse_sse(text: str) -> str:
 
 class MatildaClient:
     def __init__(
-        self, api_key: str, base_url: str = DEFAULT_BASE_URL, transport: httpx.AsyncBaseTransport | None = None
+        self,
+        api_key: str,
+        base_url: str = DEFAULT_BASE_URL,
+        transport: httpx.AsyncBaseTransport | None = None,
+        timeout: float = TIMEOUT_SECONDS,
     ):
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._transport = transport
+        self._timeout = timeout
 
     async def complete(self, prompt: str) -> str:
         body = {"messages": [{"role": "user", "content": prompt}], "responseMode": "instant", "incognito": True}
         headers = {"Authorization": f"Bearer {self._api_key}", "X-Matilda-API-Version": API_VERSION}
         try:
-            async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self._transport) as http:
-                response = await http.post(f"{self._base_url}/chat", json=body, headers=headers)
+            # httpx's timeout applies to each read, so a slow trickle of bytes never trips it.
+            # asyncio.timeout is the deadline for the whole call, inside Lambda's 30 seconds.
+            async with asyncio.timeout(self._timeout):
+                async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as http:
+                    response = await http.post(f"{self._base_url}/chat", json=body, headers=headers)
+        except TimeoutError:
+            raise MatildaError("Matilda did not reply in time") from None
         except httpx.HTTPError as error:
             # Only the error type: never the request headers, which hold the key.
             raise MatildaError(f"Request to Matilda failed: {type(error).__name__}") from None
