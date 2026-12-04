@@ -6,6 +6,8 @@ A job application tracker that helps you learn from your job search, not just re
 
 I built it for my own graduate job search: my inbox told me *what* happened to each application, but never *why*.
 
+**Live demo:** deploying to AWS soon (S3 + CloudFront, with a Python API on Lambda).
+
 ![JobTrackr board with applications in Saved, Applied, Interview, Offer and Rejected columns](docs/screenshots/board.png)
 
 ## Features
@@ -36,9 +38,12 @@ I built it for my own graduate job search: my inbox told me *what* happened to e
 | Forms | React Hook Form + Zod | One Zod schema is both the TypeScript type and the validation rules |
 | Drag and drop | dnd-kit | Maintained, and supports keyboard and screen readers |
 | Charts | Recharts, lazy-loaded | Only downloaded when Insights is opened |
-| Testing | Vitest + Testing Library | 79 unit and component tests, including full user flows and keyboard drag and drop |
-| AI | Matilda API (`@maincode-ai/matilda-client-sdk`), called server-side | Australian-made model. The API key lives on the server, never in the browser |
-| CI | GitHub Actions | Every push is linted, tested and built on a clean machine |
+| Testing | Vitest + Testing Library, pytest | 78 frontend tests (including full user flows and keyboard drag and drop) and 49 API tests |
+| API | Python 3.13 + FastAPI on AWS Lambda (via Mangum), behind API Gateway | A small, typed endpoint that costs nothing when idle. Pydantic validates every request |
+| AI | Matilda REST API, called from Python | Australian-made model. The API key lives in AWS SSM Parameter Store, never in the browser or the repo |
+| Hosting | S3 + CloudFront | The site and the API share one HTTPS domain, so the browser only talks to its own origin |
+| Infrastructure | Terraform | Every AWS resource is in code: buckets, CDN, API, Lambda, IAM roles and a cost alert |
+| CI/CD | GitHub Actions | Every push is linted, tested and built. Pushes to main deploy to AWS, signing in with OIDC: no AWS keys stored in GitHub |
 
 ## Engineering decisions worth calling out
 
@@ -51,11 +56,16 @@ I built it for my own graduate job search: my inbox told me *what* happened to e
 - **CSV injection protection.** Exported cells that start with `=`, `+`, `-` or `@` are prefixed so Excel shows them as text instead of running them as formulas. A note like `=HYPERLINK(...)` can't turn into a live link.
 - **Safe links.** The "Open job posting" link only appears for `http`/`https` URLs, so a pasted `javascript:` link can never run, and it opens with `rel="noopener noreferrer"`.
 - **Self-hosted fonts.** No runtime requests to third-party font servers.
-- **AI keys stay server-side.** The browser calls its own `/api/follow-up` endpoint; only the server holds the Matilda key. The server builds the prompt from three validated fields (company, role, date), so the endpoint can't be used as a free general-purpose chatbot. Requests are incognito, rate-limited and size-capped. The handler is framework-agnostic, so the same code will run in AWS Lambda.
+- **AI keys stay server-side.** The browser calls its own `/api/follow-up` endpoint; only the server holds the Matilda key. The server builds the prompt from three validated fields (company, role, date), so the endpoint can't be used as a free general-purpose chatbot. Requests are incognito, size-capped and throttled by API Gateway (1 request a second, bursts of 5).
+- **No surprise AWS bill.** The API costs nothing when idle, throttling caps how fast it can be called, and an AWS Budgets alert emails me before spend passes US$5 a month.
+- **Least-privilege deploys.** GitHub Actions assumes an AWS role that only trusts this repository's main branch and can only touch JobTrackr's resources. The Lambda itself can only write its logs and read one SSM parameter.
 
 ```
-Browser ──POST /api/follow-up {company, title, dateApplied}──▶ API server ──Matilda SDK (API key)──▶ Matilda
-        ◀──────────────── { subject, body } ─────────────────            (key never leaves the server)
+Browser ──▶ CloudFront (HTTPS)
+              ├── /*      ──▶ S3 (private; read only via Origin Access Control)
+              └── /api/*  ──▶ API Gateway HTTP API (throttled) ──▶ Lambda: FastAPI via Mangum
+                                                                    ├── key from SSM Parameter Store (SecureString)
+                                                                    └── POST https://matilda.com/api/chat
 ```
 
 ## Project structure
@@ -67,7 +77,8 @@ src/
   lib/          Pure logic: dates, insights, backup, sample data (unit tested)
   components/   Board, cards, form, modal, charts
   pages/        Board, Insights and Not found screens
-server/         API server: Matilda follow-up drafting (portable to AWS Lambda)
+api/            Python FastAPI service: Matilda follow-up drafting (runs on AWS Lambda)
+infra/          Terraform: S3, CloudFront, API Gateway, Lambda, IAM, budget (see infra/README.md)
 ```
 
 ## Run it locally
@@ -83,15 +94,19 @@ npm run dev        # http://localhost:5173
 
 ### Optional: AI follow-up emails
 
+Requires Python 3.13.
+
 1. Create a Matilda API key at [matilda.com/settings/api-keys](https://matilda.com/settings/api-keys).
 2. `cp .env.example .env.local` and paste the key into `.env.local` (git-ignored).
-3. In a second terminal, run `npm run dev:api`. Vite forwards `/api` requests to it.
+3. Set up the API once: `python3.13 -m venv api/.venv && api/.venv/bin/pip install -r api/requirements-dev.txt`
+4. In a second terminal, run `npm run dev:api`. Vite forwards `/api` requests to it.
 
 Without a key the app works normally; the draft button just explains that AI drafting isn't set up.
 
 | Command | What it does |
 |---|---|
-| `npm run dev:api` | Start the local API server for AI drafting |
+| `npm run dev:api` | Start the local Python API server for AI drafting |
+| `cd api && .venv/bin/pytest` | Run the API tests |
 | `npm test` | Run the test suite once |
 | `npm run test:watch` | Re-run tests on every change |
 | `npm run build` | Type-check and build for production into `dist/` |
@@ -99,9 +114,13 @@ Without a key the app works normally; the draft button just explains that AI dra
 
 ## Roadmap
 
-- [ ] Deploy to AWS: S3 + CloudFront for the site, the AI endpoint rewritten in Python/FastAPI on Lambda, all defined in Terraform and deployed by GitHub Actions ([design](docs/superpowers/specs/2026-12-01-aws-deployment-design.md))
+- [ ] Deploy to AWS: S3 + CloudFront for the site, the AI endpoint rewritten in Python/FastAPI on Lambda, all defined in Terraform and deployed by GitHub Actions ([design](docs/superpowers/specs/2026-12-01-aws-deployment-design.md)). Code and infrastructure are done; going live once the one-time AWS setup in [infra/README.md](infra/README.md) is run
 - [ ] Sign-in and cloud sync: Cognito, API Gateway, Lambda and DynamoDB
 - [ ] Dark mode
+
+## AWS cost
+
+Normal use fits in the AWS free tier: S3 and CloudFront serve a few hundred KB of static files, and the Lambda only runs when someone drafts an email. API Gateway throttling (1 request a second, bursts of 5) limits how fast the API can be called, and an AWS Budgets alert emails me if spend passes US$5 in a month.
 
 ## Data and privacy
 
