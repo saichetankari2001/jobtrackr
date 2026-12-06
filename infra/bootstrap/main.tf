@@ -78,11 +78,16 @@ data "aws_iam_policy_document" "trust_github_main" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Only workflow runs on the main branch of this one repository.
+    # Only workflow runs on the main branch of this one repository. GitHub now sends an
+    # immutable subject that includes the owner and repo IDs, so a renamed or re-created
+    # repo with the same name can't deploy. The older name-only form is kept as well.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values = [
+        "${var.github_subject_prefix}:ref:refs/heads/main",
+        "repo:${var.github_repo}:ref:refs/heads/main",
+      ]
     }
   }
 }
