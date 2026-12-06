@@ -6,7 +6,7 @@ A job application tracker that helps you learn from your job search, not just re
 
 I built it for my own graduate job search: my inbox told me *what* happened to each application, but never *why*.
 
-**Live demo:** deploying to AWS soon (S3 + CloudFront, with a Python API on Lambda).
+**Live demo:** [https://dnl9xt0xqqaqf.cloudfront.net](https://dnl9xt0xqqaqf.cloudfront.net), hosted on AWS (S3 + CloudFront, with a Python API on Lambda). Click **Load sample data** to try it.
 
 ![JobTrackr board with applications in Saved, Applied, Interview, Offer and Rejected columns](docs/screenshots/board.png)
 
@@ -114,7 +114,7 @@ Without a key the app works normally; the draft button just explains that AI dra
 
 ## Roadmap
 
-- [ ] Deploy to AWS: S3 + CloudFront for the site, the AI endpoint rewritten in Python/FastAPI on Lambda, all defined in Terraform and deployed by GitHub Actions ([design](docs/superpowers/specs/2026-12-01-aws-deployment-design.md)). Code and infrastructure are done; going live once the one-time AWS setup in [infra/README.md](infra/README.md) is run
+- [x] Deploy to AWS: S3 + CloudFront for the site, the AI endpoint rewritten in Python/FastAPI on Lambda, all defined in Terraform and deployed by GitHub Actions ([design](docs/superpowers/specs/2026-12-01-aws-deployment-design.md))
 - [ ] Sign-in and cloud sync: Cognito, API Gateway, Lambda and DynamoDB
 - [ ] Dark mode
 
