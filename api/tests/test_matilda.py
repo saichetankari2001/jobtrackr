@@ -39,6 +39,12 @@ def test_error_event_raises():
         parse_sse(sse(("error", {"message": "quota"})))
 
 
+def test_event_name_resets_after_a_blank_line():
+    # A data line with no event line of its own is a plain "message", not a repeat of the last token.
+    text = sse(("token", {"content": "Hi"})) + 'data: {"content": " extra"}\n\n'
+    assert parse_sse(text) == "Hi"
+
+
 def test_ignores_unknown_events_and_done_marker():
     assert parse_sse(sse(("thinking", {})) + "data: [DONE]\n") == ""
 

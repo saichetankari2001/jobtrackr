@@ -34,6 +34,9 @@ def parse_sse(text: str) -> str:
     """Build the reply text from the event stream, the way the JS SDK does."""
     reply, event = "", ""
     for line in text.split("\n"):
+        if line.strip() == "":
+            event = ""  # A blank line ends the event, so the next one starts unnamed.
+            continue
         if line.startswith("event:"):
             event = line[6:].strip()
             continue
