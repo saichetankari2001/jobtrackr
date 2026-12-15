@@ -35,6 +35,12 @@ def test_503_without_key(api):
     assert (r.status_code, r.json()) == (503, {"error": "AI drafting is not set up on this server."})
 
 
+def test_trailing_slash_is_a_json_404_not_a_redirect(api):
+    # A redirect would point at API Gateway's own address, skipping the site's domain.
+    r = api(FakeClient("x")).post(URL + "/", json=REQ, follow_redirects=False)
+    assert (r.status_code, r.json()) == (404, {"error": "Not found."})
+
+
 def test_invalid_json(api):
     r = api(FakeClient("x")).post(URL, content="{nope")
     assert (r.status_code, r.json()) == (400, {"error": "Invalid JSON."})

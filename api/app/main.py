@@ -15,7 +15,8 @@ from app.settings import get_chat_client, get_today
 MAX_BODY_BYTES = 10_000
 
 # No /docs or /openapi.json: this is a single private endpoint, not a public API.
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+# No slash redirects either: behind API Gateway they would point at its own address, not the site's.
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
 
 @app.exception_handler(HTTPException)
